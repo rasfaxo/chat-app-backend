@@ -1,0 +1,123 @@
+generator client {
+    provider = "prisma-client-js"
+}
+
+datasource db {
+    provider = "postgresql"
+    url      = env("DATABASE_URL")
+}
+
+model User {
+    id        String   @id @default(cuid())
+    email     String   @unique
+    name      String
+    password  String
+    avatarUrl String?
+    isOnline  Boolean  @default(false)
+    lastSeen  DateTime @default(now())
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+
+    // Relations
+    sentMessages  Message[]
+    participants  Participant[]
+    refreshTokens RefreshToken[]
+    readReceipts  ReadReceipt[]
+
+    @@index([name])
+    @@map("users")
+}
+
+model Conversation {
+    id        String   @id @default(cuid())
+    name      String?
+    isGroup   Boolean  @default(false)
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+
+    // Relations
+    participants Participant[]
+    messages     Message[]
+
+    @@index([updatedAt])
+    @@map("conversations")
+}
+
+model Participant {
+    id             String          @id @default(cuid())
+    userId         String
+    conversationId String
+    role           ParticipantRole @default(MEMBER)
+    joinedAt       DateTime        @default(now())
+
+    // Relations
+    conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+    user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+    @@unique([userId, conversationId])
+    @@index([conversationId])
+    @@map("participants")
+}
+
+model Message {
+    id             String      @id @default(cuid())
+    conversationId String
+    senderId       String
+    content        String
+    messageType    MessageType @default(TEXT)
+    createdAt      DateTime    @default(now())
+    updatedAt      DateTime    @updatedAt
+    deletedAt      DateTime?
+
+    // Relations
+    conversation Conversation  @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+    sender       User          @relation(fields: [senderId], references: [id], onDelete: Cascade)
+    readReceipts ReadReceipt[]
+
+    @@index([conversationId, createdAt])
+    @@index([senderId])
+    @@map("messages")
+}
+
+model ReadReceipt {
+    id        String   @id @default(cuid())
+    messageId String
+    userId    String
+    readAt    DateTime @default(now())
+
+    // Relations
+    message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+    user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+    @@unique([messageId, userId])
+    @@index([userId])
+    @@map("read_receipts")
+}
+
+model RefreshToken {
+    id              String    @id @default(cuid())
+    token           String    @unique
+    userId          String
+    expiresAt       DateTime
+    createdAt       DateTime  @default(now())
+    revokedAt       DateTime?
+    replacedByToken String?
+    revokedReason   String?
+
+    // Relations
+    user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+    @@map("refresh_tokens")
+}
+
+enum ParticipantRole {
+    ADMIN
+    MEMBER
+}
+
+enum MessageType {
+    TEXT
+    IMAGE
+    FILE
+    SYSTEM
+}
